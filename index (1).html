@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multisearch Notes</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #04070f;
+    --glass: rgba(14, 24, 48, .55);
+    --glass-strong: rgba(18, 32, 64, .72);
+    --line: rgba(110, 160, 255, .22);
+    --fg: #e8efff;
+    --muted: #8da2cc;
+    --accent: #3b82ff;
+    --accent-2: #5ea0ff;
+    --danger: #ff6b7d;
+    --radius: 22px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    color: var(--fg);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    background:
+      radial-gradient(900px 600px at 15% 10%, rgba(59,130,255,.38), transparent 60%),
+      radial-gradient(800px 600px at 90% 95%, rgba(30,70,200,.35), transparent 60%),
+      var(--bg);
+    background-attachment: fixed;
+    display: flex; flex-direction: column;
+    padding: 14px; gap: 14px;
+  }
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+    box-shadow: 0 10px 40px rgba(0,0,0,.35);
+  }
+  button, .pill {
+    font: inherit; cursor: pointer; color: var(--fg);
+    border: 1px solid var(--line); border-radius: 999px;
+    background: rgba(40, 70, 140, .35); padding: .6rem 1.1rem;
+    transition: background .15s, transform .15s;
+  }
+  button:hover, .pill:hover { background: rgba(59,130,255,.35); }
+  button:active { transform: scale(.98); }
+  button.primary { background: linear-gradient(135deg, var(--accent), #2358d6); border-color: transparent; font-weight: 650; box-shadow: 0 6px 20px rgba(59,130,255,.35); }
+  button.primary:hover { background: linear-gradient(135deg, var(--accent-2), var(--accent)); }
+  button.danger { color: var(--danger); }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, a:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+
+  header { display: flex; align-items: center; gap: .75rem; padding: .55rem .9rem .55rem 1.25rem; }
+  header h1 { margin: 0; font-size: 1.05rem; font-weight: 650; flex: 1; letter-spacing: .02em; }
+  .small { font-size: .8rem; padding: .35rem .8rem; text-decoration: none; color: var(--muted); display: inline-block; }
+  .small:hover { color: var(--fg); }
+
+  .layout { flex: 1; display: flex; gap: 14px; min-height: 0; }
+  .list-panel { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+  .list-top { padding: 14px; }
+  .list-top button { width: 100%; padding: .85rem; font-size: 1.05rem; }
+  .list { flex: 1; overflow-y: auto; padding: 0 8px 12px; }
+  .day { padding: .9rem .8rem .3rem; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .item { display: block; width: 100%; text-align: left; border: 1px solid transparent; border-radius: 16px; background: none; padding: .7rem .9rem; margin-bottom: 2px; }
+  .item:hover { background: rgba(59,130,255,.15); }
+  .item.active { background: rgba(59,130,255,.28); border-color: var(--line); }
+  .item b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item span { display: block; font-size: .82rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; }
+  .empty { padding: 1.25rem 1rem; color: var(--muted); font-size: .92rem; }
+
+  .editor-panel { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 22px; gap: 14px; min-height: 0; }
+  .placeholder { margin: auto; text-align: center; color: var(--muted); max-width: 32ch; line-height: 1.5; }
+  .placeholder strong { display: block; color: var(--fg); font-size: 1.25rem; margin-bottom: .35rem; }
+  .editor { display: flex; flex-direction: column; gap: 14px; flex: 1; min-height: 0; }
+  .editor[hidden], .placeholder[hidden] { display: none; }
+  #title { width: 100%; font: inherit; font-size: 1.6rem; font-weight: 650; background: transparent; border: 0; border-bottom: 1px solid var(--line); color: var(--fg); padding: .3rem .2rem .6rem; border-radius: 0; }
+  #title::placeholder, #body::placeholder { color: var(--muted); opacity: .7; }
+  #body { flex: 1; width: 100%; resize: none; font: inherit; font-size: 1.05rem; line-height: 1.6; background: rgba(4, 10, 28, .45); border: 1px solid var(--line); border-radius: 18px; color: var(--fg); padding: 1rem 1.1rem; min-height: 200px; }
+  .bar { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+  .bar .spacer { flex: 1; }
+  .stamp { font-size: .8rem; color: var(--muted); }
+  .back { display: none; }
+
+  @media (max-width: 760px) {
+    body { padding: 8px; gap: 8px; }
+    .layout { flex-direction: column; }
+    .list-panel { width: 100%; flex: 1; }
+    .editor-panel { flex: 1; padding: 14px; }
+    body.editing .list-panel { display: none; }
+    body:not(.editing) .editor-panel { display: none; }
+    .back { display: inline-block; }
+  }
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+</style>
+</head>
+<body>
+  <header class="glass">
+    <h1>Multisearch Notes</h1>
+    <span class="stamp" id="status"></span>
+    <button class="small" id="popup" type="button">Ouvrir Multisearch ↗</button>
+  </header>
+
+  <div class="layout">
+    <aside class="glass list-panel">
+      <div class="list-top"><button class="primary" id="new" type="button">+ Nouveau</button></div>
+      <div class="list" id="list"></div>
+    </aside>
+
+    <main class="glass editor-panel">
+      <div class="placeholder" id="placeholder">
+        <strong>Aucune note ouverte</strong>
+        Appuie sur « Nouveau » ou choisis une note dans la liste.
+      </div>
+      <div class="editor" id="editor" hidden>
+        <div class="bar">
+          <button class="back" id="back" type="button">← Notes</button>
+          <span class="stamp" id="stamp"></span>
+        </div>
+        <input id="title" type="text" placeholder="Nom de la note" aria-label="Nom de la note">
+        <textarea id="body" placeholder="Colle ton texte ici" aria-label="Texte de la note"></textarea>
+        <div class="bar">
+          <button class="primary" id="save" type="button">Enregistrer</button>
+          <button id="copy" type="button">Copier</button>
+          <span class="spacer"></span>
+          <button class="danger" id="del" type="button">Supprimer</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+<script>
+  // Colle ici l'adresse de ta base Firebase Realtime Database pour partager les notes avec tout le monde.
+  // Exemple : 'https://mon-projet-default-rtdb.europe-west1.firebasedatabase.app'
+  var DB_URL = 'https://pdonote-50efa-default-rtdb.europe-west1.firebasedatabase.app';
+
+  var KEY = 'multisearch-notes';
+  var notes = [];
+  var current = null;
+  var shared = !!DB_URL;
+  var $ = function (id) { return document.getElementById(id); };
+
+  function api(path) { return DB_URL.replace(/\/+$/, '') + '/notes' + path + '.json'; }
+  function setStatus(t) { $('status').textContent = t; }
+  function saveLocal() { try { localStorage.setItem(KEY, JSON.stringify(notes)); } catch (e) {} }
+
+  function load() {
+    if (!shared) {
+      try { notes = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { notes = []; }
+      return Promise.resolve();
+    }
+    return fetch(api('')).then(function (r) { return r.json(); }).then(function (data) {
+      var arr = [];
+      Object.keys(data || {}).forEach(function (k) {
+        var n = data[k];
+        if (n && typeof n === 'object') {
+          arr.push({ id: k, title: n.title || '', body: n.body || '', created: n.created || 0 });
+        }
+      });
+      var keep = notes.filter(function (x) { return x.id === current; })[0];
+      if (keep && !arr.some(function (x) { return x.id === current; })) arr.push(keep);
+      notes = arr;
+      setStatus('Notes partagées · en ligne');
+    }).catch(function () { setStatus('Connexion impossible'); });
+  }
+
+  function persist(n) {
+    if (!shared) { saveLocal(); return; }
+    fetch(api('/' + n.id), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: n.title, body: n.body, created: n.created })
+    }).then(function (r) {
+      if (!r.ok) throw new Error('http');
+      setStatus('Notes partagées · enregistré');
+    }).catch(function () { setStatus("Échec de l'envoi"); });
+  }
+
+  function removeNote(id) {
+    if (!shared) { saveLocal(); return; }
+    fetch(api('/' + id), { method: 'DELETE' }).catch(function () { setStatus('Échec de la suppression'); });
+  }
+
+  function dayLabel(ts) {
+    var d = new Date(ts), t = new Date();
+    var a = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    var b = new Date(t.getFullYear(), t.getMonth(), t.getDate()).getTime();
+    var diff = Math.round((b - a) / 86400000);
+    if (diff === 0) return "Aujourd'hui";
+    if (diff === 1) return 'Hier';
+    return d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  }
+  function fullStamp(ts) {
+    return 'Créée le ' + new Date(ts).toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' });
+  }
+
+  function render() {
+    var list = $('list');
+    list.textContent = '';
+    if (!notes.length) {
+      var e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = 'Aucune note pour le moment.';
+      list.appendChild(e);
+      return;
+    }
+    var sorted = notes.slice().sort(function (a, b) { return b.created - a.created; });
+    var last = '';
+    sorted.forEach(function (n) {
+      var lab = dayLabel(n.created);
+      if (lab !== last) {
+        var h = document.createElement('div');
+        h.className = 'day';
+        h.textContent = lab;
+        list.appendChild(h);
+        last = lab;
+      }
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'item' + (n.id === current ? ' active' : '');
+      var t = document.createElement('b');
+      t.textContent = n.title || 'Sans titre';
+      var s = document.createElement('span');
+      s.textContent = (n.body || '').replace(/\s+/g, ' ').slice(0, 80) || 'Note vide';
+      b.appendChild(t); b.appendChild(s);
+      b.addEventListener('click', function () { openNote(n.id); });
+      list.appendChild(b);
+    });
+  }
+
+  function showEditor(on) {
+    $('editor').hidden = !on;
+    $('placeholder').hidden = on;
+    document.body.classList.toggle('editing', on);
+  }
+
+  function openNote(id) {
+    var n = notes.filter(function (x) { return x.id === id; })[0];
+    if (!n) return;
+    current = id;
+    $('title').value = n.title;
+    $('body').value = n.body;
+    $('stamp').textContent = fullStamp(n.created);
+    showEditor(true);
+    render();
+  }
+
+  $('new').addEventListener('click', function () {
+    var n = { id: String(Date.now()), title: '', body: '', created: Date.now() };
+    notes.push(n);
+    persist(n);
+    openNote(n.id);
+    $('title').focus();
+  });
+
+  $('save').addEventListener('click', function () {
+    var n = notes.filter(function (x) { return x.id === current; })[0];
+    if (!n) return;
+    n.title = $('title').value.trim() || 'Sans titre';
+    n.body = $('body').value;
+    persist(n);
+    render();
+    $('save').textContent = 'Enregistré ✓';
+    setTimeout(function () { $('save').textContent = 'Enregistrer'; }, 1200);
+  });
+
+  $('copy').addEventListener('click', function () {
+    var ta = $('body');
+    function fallback() { ta.select(); try { document.execCommand('copy'); } catch (e) {} }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(ta.value).catch(fallback);
+    } else { fallback(); }
+  });
+
+  var armed = false;
+  $('del').addEventListener('click', function () {
+    if (!armed) {
+      armed = true;
+      $('del').textContent = 'Confirmer ?';
+      setTimeout(function () { armed = false; $('del').textContent = 'Supprimer'; }, 2500);
+      return;
+    }
+    var gone = current;
+    notes = notes.filter(function (x) { return x.id !== gone; });
+    current = null;
+    armed = false;
+    $('del').textContent = 'Supprimer';
+    showEditor(false);
+    removeNote(gone);
+    render();
+  });
+
+  $('back').addEventListener('click', function () {
+    var n = notes.filter(function (x) { return x.id === current; })[0];
+    if (n) { n.title = $('title').value.trim() || 'Sans titre'; n.body = $('body').value; persist(n); }
+    current = null;
+    showEditor(false);
+    render();
+  });
+
+  $('popup').addEventListener('click', function () {
+    var w = Math.round(screen.availWidth * 0.5), h = screen.availHeight;
+    var win = window.open('https://multisearch.to', 'multisearch',
+      'popup=yes,width=' + w + ',height=' + h + ',left=0,top=0');
+    if (!win) window.open('https://multisearch.to', '_blank', 'noopener');
+  });
+
+  var autoTimer;
+  function autosave() {
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(function () {
+      var n = notes.filter(function (x) { return x.id === current; })[0];
+      if (!n) return;
+      n.title = $('title').value;
+      n.body = $('body').value;
+      persist(n);
+      render();
+    }, 700);
+  }
+  $('title').addEventListener('input', autosave);
+  $('body').addEventListener('input', autosave);
+
+  if (!shared) setStatus('Mode local : notes visibles sur cet appareil seulement');
+  load().then(function () { render(); showEditor(false); });
+  setInterval(function () {
+    if (shared && !document.hidden) load().then(render);
+  }, 6000);
+</script>
+</body>
+</html>
